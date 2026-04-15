@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - displayName: string (optional)
+    //   - role: string (required, 'user' or 'admin')
+    //   - creditScore: number (optional)
+    //   - income: number (optional)
+    //   - employmentStatus: string (optional)
+    //   - savingsRatio: number (optional)
+    //   - points: number (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: loans
+    // Document ID: {loanId}
+    // Fields:
+    //   - userId: string (required)
+    //   - type: string (required, 'Personal', 'Education', 'Business', 'Home', 'Auto')
+    //   - amount: number (required)
+    //   - tenure: number (required)
+    //   - status: string (required, 'pending', 'approved', 'rejected')
+    //   - approvalProbability: number (optional)
+    //   - riskLevel: string (optional)
+    //   - interestRate: number (optional)
+    //   - aiExplanation: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: transactions
+    // Document ID: {transactionId}
+    // Fields:
+    //   - userId: string (required)
+    //   - amount: number (required)
+    //   - category: string (required)
+    //   - description: string (optional)
+    //   - date: timestamp (required)
+    //
+    // Collection: notifications
+    // Document ID: {notificationId}
+    // Fields:
+    //   - userId: string (required)
+    //   - title: string (required)
+    //   - message: string (required)
+    //   - read: bool (required)
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "gundappagolakash18@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.uid is string &&
+             data.email is string &&
+             data.role in ['user', 'admin'] &&
+             (!('creditScore' in data) || data.creditScore is number) &&
+             (!('income' in data) || data.income is number) &&
+             (!('points' in data) || data.points is number);
+    }
+
+    function isValidLoan(data) {
+      return data.userId is string &&
+             data.type in ['Personal', 'Education', 'Business', 'Home', 'Auto'] &&
+             data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             (!('fraudScore' in data) || data.fraudScore is number) &&
+             (!('fraudStatus' in data) || data.fraudStatus in ['Safe', 'Suspicious', 'Flagged']);
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string &&
+             data.amount is number &&
+             data.category is string &&
+             (!('aiCategory' in data) || data.aiCategory is string) &&
+             (!('aiConfidence' in data) || data.aiConfidence is number) &&
+             (!('aiReasoning' in data) || data.aiReasoning is string);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == 'user') || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+    }
+
+    match /loans/{loanId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && isValidLoan(request.resource.data) && 
+                      (request.auth.uid == request.resource.data.userId || isAdmin());
+      allow update: if isAdmin(); // Only admins can approve/reject loans
+      allow delete: if isAdmin();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAuthenticated() && isValidTransaction(request.resource.data) && 
+                      (request.auth.uid == request.resource.data.userId || isAdmin());
+      allow update, delete: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && (request.auth.uid == resource.data.userId || isAdmin());
+      allow create: if isAdmin();
+      allow update: if isAuthenticated() && request.auth.uid == resource.data.userId && 
+                      request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+  }
+}

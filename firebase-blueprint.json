@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and financial data",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "creditScore": { "type": "number" },
+        "income": { "type": "number" },
+        "employmentStatus": { "type": "string" },
+        "savingsRatio": { "type": "number" },
+        "points": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Loan": {
+      "title": "Loan",
+      "description": "Loan application and status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["Personal", "Education", "Business", "Home", "Auto"] },
+        "amount": { "type": "number" },
+        "tenure": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "approvalProbability": { "type": "number" },
+        "riskLevel": { "type": "string", "enum": ["Low", "Medium", "High"] },
+        "interestRate": { "type": "number" },
+        "aiExplanation": { "type": "string" },
+        "fraudScore": { "type": "number", "description": "AI generated fraud probability (0-1)" },
+        "fraudStatus": { "type": "string", "enum": ["Safe", "Suspicious", "Flagged"] },
+        "fraudReport": { "type": "string", "description": "Detailed AI fraud analysis" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amount", "status"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "User spending transactions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "aiCategory": { "type": "string", "description": "AI suggested category" },
+        "aiConfidence": { "type": "number", "description": "AI confidence score (0-1)" },
+        "aiReasoning": { "type": "string", "description": "AI logic for categorization" },
+        "date": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "amount", "category", "date"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notifications",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "read"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/loans/{loanId}": {
+      "schema": "Loan",
+      "description": "Loan application documents"
+    },
+    "/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "User transaction history"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications"
+    }
+  }
+}
